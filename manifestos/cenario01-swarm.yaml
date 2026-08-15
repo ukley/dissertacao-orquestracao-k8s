@@ -1,0 +1,24 @@
+version: '3.8'
+services:
+  embrapa-api:
+    image: registry.k8s.io/hpa-example
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '0.40'         # Teto de processamento (equivalente a 400m)
+          memory: 250M         # Teto de memória por container
+        reservations:
+          cpus: '0.10'         # Reserva mínima de processamento
+          memory: 100M         # Reserva mínima de memória
+      restart_policy:
+        condition: on-failure
+    ports:
+      - "80:80"
+    healthcheck:               # Equivalente à Readiness Probe do Kubernetes
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+Figura 4.6: Manifesto declarativo ajustado para o Docker Swarm.

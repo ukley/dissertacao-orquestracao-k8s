@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embrapa-api-benchmark
+  namespace: embrapa
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: embrapa-api
+  template:
+    metadata:
+      labels:
+        app: embrapa-api
+    spec:
+      containers:
+      - name: benchmark-container
+        image: registry.k8s.io/hpa-example
+        resources:
+          requests:
+            cpu: 100m          # Reserva mínima de 10% de 1 núcleo
+            memory: 100Mi      # Reserva mínima de memória
+          limits:
+            cpu: 400m          # Teto de processamento por réplica
+            memory: 250Mi      # Teto de memória por réplica
+        ports:
+        - containerPort: 80
+        readinessProbe:        # Verificação de prontidão para o Time-to-Ready
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: embrapa-api-hpa
+  namespace: embrapa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: embrapa-api-benchmark
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    # Gatilho de escalonamento baseado em CPU
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75  # Escala se o uso médio passar de 75% da CPU solicitada (requests)
+          
+    # Gatilho de escalonamento baseado em Memória
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80  # Escala se o uso médio passar de 80% da memória solicitada (requests)
